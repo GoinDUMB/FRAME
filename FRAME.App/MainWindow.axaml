@@ -1,0 +1,157 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:FRAME.App"
+        x:Class="FRAME.App.MainWindow" Title="FRAME" Width="1280" Height="820"
+        MinWidth="760" MinHeight="530" WindowState="FullScreen"
+        Background="#151619" Foreground="#E9E8E6" FontFamily="Segoe UI, sans-serif" FontSize="13">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="11,6" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Background" Value="#282A2E" />
+      <Setter Property="BorderBrush" Value="#3B3D42" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#F1C876" />
+      <Setter Property="Foreground" Value="#1C1913" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="BorderBrush" Value="#F1C876" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFDC97" />
+      <Setter Property="Foreground" Value="#1C1913" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#B0B0B6" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="Foreground" Value="#B0B0B6" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LetterSpacing" Value="1.1" />
+    </Style>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="9,7" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#373127" />
+      <Setter Property="Foreground" Value="#F5CD81" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="52,*,30">
+    <Border Grid.Row="0" Background="#1C1D20" BorderBrush="#34363A" BorderThickness="0,0,0,1" Padding="15,0">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+          <TextBlock Text="FRAME" FontSize="21" FontWeight="Bold" LetterSpacing="2" Foreground="#F1C876" VerticalAlignment="Center" />
+          <Border Width="1" Height="19" Background="#42444B" />
+          <Button Name="OpenButton" Classes="primary" Content="Открыть фото" ToolTip.Tip="Ctrl+O" Click="OpenClicked" />
+          <Menu VerticalAlignment="Center">
+            <MenuItem Header="Сеанс">
+              <MenuItem Header="Сохранить сеанс…" Name="SaveStateItem" Click="SaveStateClicked" />
+              <MenuItem Header="Открыть сеанс…" Click="LoadStateClicked" />
+            </MenuItem>
+          </Menu>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Name="SaveImageButton" Content="Экспорт" ToolTip.Tip="Сохранить вариант · Ctrl+S" Click="SaveImageClicked" />
+          <Button Name="CopyButton" Content="Копировать" ToolTip.Tip="В буфер обмена · Ctrl+C" Click="CopyClicked" />
+          <Button Name="HelpButton" Classes="icon" Content="?" ToolTip.Tip="Открыть справку · F1" AutomationProperties.Name="Справка" Click="HelpClicked" />
+          <Button Name="FullscreenButton" Classes="icon" Content="⛶" ToolTip.Tip="Переключить полный экран · F11" AutomationProperties.Name="Полный экран" Click="FullscreenClicked" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="228,*">
+      <Border Background="#1C1D20" BorderBrush="#34363A" BorderThickness="0,0,1,0">
+        <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="13,12">
+          <Grid ColumnDefinitions="*,Auto" Margin="2,0,0,7">
+            <TextBlock Classes="section" Text="ВАРИАНТЫ" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Name="AddButton" Classes="icon" Content="+ Добавить" Click="AddClicked" />
+          </Grid>
+          <ListBox Grid.Row="1" Name="VariantList" SelectionChanged="VariantSelected" />
+          <StackPanel Grid.Row="2" Name="Editor" Spacing="7" Margin="0,10,0,12">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+              <ComboBox Name="FormatBox" HorizontalAlignment="Stretch" SelectionChanged="FormatSelected" />
+              <Button Grid.Column="1" Name="EarlierButton" Classes="icon" Content="↑" ToolTip.Tip="Переместить вариант вверх" AutomationProperties.Name="Переместить вариант вверх" Click="EarlierClicked" />
+              <Button Grid.Column="2" Name="LaterButton" Classes="icon" Content="↓" ToolTip.Tip="Переместить вариант вниз" AutomationProperties.Name="Переместить вариант вниз" Click="LaterClicked" />
+              <Button Grid.Column="3" Name="RemoveButton" Classes="icon" Content="×" ToolTip.Tip="Удалить вариант" AutomationProperties.Name="Удалить вариант" Click="RemoveClicked" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+              <TextBlock Name="LevelLabel" Classes="muted" VerticalAlignment="Center" />
+              <NumericUpDown Grid.Column="1" Name="LevelBox" Width="72" ShowButtonSpinner="False"
+                             FormatString="0" ParsingNumberStyle="Integer" ClipValueToMinMax="True"
+                             AutomationProperties.Name="Точное значение параметра" />
+              <Button Grid.Column="2" Name="ApplyButton" Content="ОК" ToolTip.Tip="Применить параметры" AutomationProperties.Name="Применить параметры" Click="ApplyClicked" />
+            </Grid>
+            <Slider Name="LevelSlider" SmallChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
+                    Foreground="#F1C876" Background="#494B50"
+                    AutomationProperties.Name="Уровень качества или сжатия"
+                    ToolTip.Tip="Выберите значение и нажмите «ОК»">
+              <Slider.Resources>
+                <SolidColorBrush x:Key="SliderThumbBackground" Color="#F1C876" />
+                <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFDC97" />
+                <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFDC97" />
+                <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#D9AA5D" />
+                <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#D9AA5D" />
+              </Slider.Resources>
+            </Slider>
+          </StackPanel>
+          <StackPanel Grid.Row="3" Spacing="8">
+            <Border Height="1" Background="#36383C" />
+            <TextBlock Text="МИНИ-КАРТА" Classes="section" Margin="2,0,0,0" />
+            <Border CornerRadius="5" ClipToBounds="True" BorderBrush="#36383C" BorderThickness="1">
+              <local:MiniMap Name="Navigator" Height="120" ToolTip.Tip="Перетащите рамку, чтобы переместить изображения" />
+            </Border>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Column="1" RowDefinitions="44,*">
+        <Border Background="#202125" BorderBrush="#34363A" BorderThickness="0,0,0,1" Padding="11,0">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Name="FileLabel" Text="Сравнение изображений" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0" />
+            <StackPanel Grid.Column="1" Name="ViewTools" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <Button Name="FitButton" Content="Вписать" Click="FitClicked" />
+              <Button Name="ActualButton" Content="100%" ToolTip.Tip="Физический масштаб · 1" Click="ActualClicked" />
+              <Border Width="1" Height="18" Background="#43454A" Margin="4,0" />
+              <Button Name="LeftButton" Classes="icon" Content="↶" ToolTip.Tip="Повернуть влево на 90°" AutomationProperties.Name="Повернуть влево" Click="RotateLeftClicked" />
+              <Button Name="RightButton" Classes="icon" Content="↷" ToolTip.Tip="Повернуть вправо на 90°" AutomationProperties.Name="Повернуть вправо" Click="RotateRightClicked" />
+              <Button Name="ResetButton" Content="Сброс" ToolTip.Tip="Вернуть 100%, центр и угол 0°" Click="ResetClicked" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="1" Name="GalleryHost" Background="#131417">
+          <ScrollViewer Name="GalleryScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid Name="Gallery" Background="#34363A" RowSpacing="1" ColumnSpacing="1" />
+          </ScrollViewer>
+          <StackPanel Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="24">
+            <TextBlock Text="Сравните качество сжатия" FontSize="25" FontWeight="SemiBold" TextAlignment="Center" />
+            <TextBlock Text="Откройте PNG, JPEG, TIFF, HEIF или WebP" Classes="muted" TextAlignment="Center" />
+            <Button Content="Выбрать изображение" Classes="primary" HorizontalAlignment="Center" Click="OpenClicked" Margin="0,5,0,0" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <Border Grid.Row="2" Padding="12,0" Background="#1C1D20" BorderBrush="#34363A" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Name="StatusLabel" Classes="muted" Text="Готово" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Name="ViewLabel" Classes="muted" VerticalAlignment="Center" Margin="12,0,0,0" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
