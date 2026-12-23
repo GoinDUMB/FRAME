@@ -1,4 +1,6 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -211,26 +213,30 @@ public partial class MainWindow : Window
         });
     }
 
-    private void RemoveClicked(object? sender, RoutedEventArgs e)
+    private void RemoveClicked(object? sender, RoutedEventArgs e) => RemoveVariant(_selected);
+
+    private void RemoveVariant(int index)
     {
-        if (_selected <= 0 || _busy)
+        if (_busy || index <= 0 || index >= _tiles.Count)
             return;
-        var old = _tiles[_selected];
-        _tiles.RemoveAt(_selected);
-        _selected = Math.Min(_selected, _tiles.Count - 1);
-        RefreshVariants();
+        var old = _tiles[index];
+        bool removedSelection = index == _selected;
+        _tiles.RemoveAt(index);
+        if (index < _selected || _selected == _tiles.Count)
+            _selected--;
+        RefreshVariants(bringIntoView: removedSelection);
         old.Dispose();
     }
 
-    private void EarlierClicked(object? sender, RoutedEventArgs e) => MoveVariant(-1);
-    private void LaterClicked(object? sender, RoutedEventArgs e) => MoveVariant(1);
+    private void EarlierClicked(object? sender, RoutedEventArgs e) => MoveVariant(_selected, -1);
+    private void LaterClicked(object? sender, RoutedEventArgs e) => MoveVariant(_selected, 1);
 
-    private void MoveVariant(int delta)
+    private void MoveVariant(int index, int delta)
     {
-        int target = _selected + delta;
-        if (_busy || _selected <= 0 || target <= 0 || target >= _tiles.Count)
+        int target = index + delta;
+        if (_busy || index <= 0 || index >= _tiles.Count || target <= 0 || target >= _tiles.Count)
             return;
-        (_tiles[_selected], _tiles[target]) = (_tiles[target], _tiles[_selected]);
+        (_tiles[index], _tiles[target]) = (_tiles[target], _tiles[index]);
         _selected = target;
         RefreshVariants();
     }
@@ -308,23 +314,9 @@ public partial class MainWindow : Window
             };
             _panes.Add(pane);
 
-            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(9, 0) };
-            header.Children.Add(new TextBlock
-            {
-                Text = TileTitle(tile), FontWeight = FontWeight.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
-            });
-            var metadata = new TextBlock
-            {
-                Text = TileSize(tile), Foreground = Muted,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0)
-            };
-            Grid.SetColumn(metadata, 1);
-            header.Children.Add(metadata);
-            ToolTip.SetTip(header, $"{TileTitle(tile)} · {tile.Encoded.Size:N0} байт");
-            var headerBox = new Border { Background = TileHeader, Child = header };
+            var headerBox = new Border { Background = TileHeader, Child = CreateHeader(index) };
             headerBox.PointerPressed += (_, _) => SelectVariant(selected);
-            var grid = new Grid { RowDefinitions = new RowDefinitions("33,*"), Children = { headerBox, pane } };
+            var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { headerBox, pane } };
             Grid.SetRow(pane, 1);
             var card = new Border { BorderThickness = new Thickness(1), Child = grid };
             Gallery.Children.Add(card);
@@ -340,6 +332,60 @@ public partial class MainWindow : Window
         UpdateView(_view);
     }
 
+    private Grid CreateHeader(int index)
+    {
+        var tile = _tiles[index];
+        var title = new TextBlock
+        {
+            Text = TileTitle(tile), FontWeight = FontWeight.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        var metadata = new TextBlock
+        {
+            Text = TileSize(tile), Foreground = Muted, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        var header = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), RowDefinitions = new RowDefinitions("33,Auto"),
+            Margin = new Thickness(9, 0, 6, 0), ColumnSpacing = 6, Children = { title, metadata }
+        };
+        Grid.SetColumn(metadata, 1);
+        string bytes = $"{title.Text} · {tile.Encoded.Size:N0} байт";
+        ToolTip.SetTip(title, bytes);
+        ToolTip.SetTip(metadata, index == 0 ? bytes :
+            bytes + "\nПроцент показывает изменение объёма файла относительно оригинала.");
+
+        if (index > 0)
+        {
+            var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 3,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            actions.Children.Add(HeaderButton("←", "Переместить вариант влево", () => MoveVariant(index, -1), index > 1));
+            actions.Children.Add(HeaderButton("→", "Переместить вариант вправо", () => MoveVariant(index, 1), index < _tiles.Count - 1));
+            actions.Children.Add(HeaderButton("×", "Удалить вариант", () => RemoveVariant(index)));
+            Grid.SetColumn(actions, 2);
+            header.Children.Add(actions);
+        }
+
+        header.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < 450;
+            Grid.SetRow(metadata, narrow ? 1 : 0);
+            Grid.SetColumn(metadata, narrow ? 0 : 1);
+            Grid.SetColumnSpan(metadata, narrow ? 3 : 1);
+            metadata.Margin = narrow ? new Thickness(0, 0, 0, 5) : default;
+        };
+        return header;
+    }
+
+    private static Button HeaderButton(string icon, string tip, Action action, bool enabled = true)
+    {
+        var button = new Button { Content = icon, Classes = { "tileAction" }, IsEnabled = enabled };
+        ToolTip.SetTip(button, tip);
+        AutomationProperties.SetName(button, tip);
+        button.Click += (_, _) => action();
+        return button;
+    }
+
     private static string TileTitle(Tile tile)
     {
         if (tile.Settings is not { } settings)
@@ -351,13 +397,15 @@ public partial class MainWindow : Window
     private string TileSize(Tile tile)
     {
         double bytes = tile.Encoded.Size;
-        string size = bytes >= 1024 * 1024 ? $"{bytes / (1024 * 1024):0.00} МБ" : $"{bytes / 1024:0.0} КБ";
+        var culture = CultureInfo.GetCultureInfo("ru-RU");
+        string size = bytes >= 1024 * 1024
+            ? (bytes / (1024 * 1024)).ToString("0.00", culture) + " МБ"
+            : (bytes / 1024).ToString("0.0", culture) + " КБ";
         if (tile.Settings is null)
-            return size + "  ·  0%";
+            return size;
 
-        double reduction = tile.Encoded.ReductionFrom(_tiles[0].Encoded.Size);
-        string change = reduction == 0 ? "0%" : $"{(reduction > 0 ? '↓' : '↑')} {Math.Abs(reduction):0.#}%";
-        return $"{size}  ·  {change}";
+        double change = -tile.Encoded.ReductionFrom(_tiles[0].Encoded.Size);
+        return $"{size} · размер {change.ToString("+0.0;−0.0;0", culture)}%";
     }
 
     private void LayoutGallery()

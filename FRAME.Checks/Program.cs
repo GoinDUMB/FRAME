@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using FRAME.App;
 using FRAME.Core;
@@ -245,6 +246,19 @@ static async Task CheckWindow(string path, string? screenshot, string folder)
             () => "Старт из CLI. " + status.Text);
         Require(gallery.ColumnDefinitions.Count == 2 && gallery.RowDefinitions.Count == 2, "Сетка 2×2");
         Require(map.View.Zoom == 1, "Масштаб 100% при загрузке");
+        Button[] Actions(int index) => gallery.Children[index].GetLogicalDescendants().OfType<Button>().ToArray();
+        TextBlock SizeLabel(int index) => gallery.Children[index].GetLogicalDescendants().OfType<TextBlock>()
+            .Single(label => label.Text?.Contains(" · размер ") == true);
+        Require(Actions(0).Length == 0 && !Actions(1)[0].IsEnabled && !Actions(3)[1].IsEnabled,
+            "Оригинал без кнопок и границы перестановки");
+        Require(Actions(2).All(button => ToolTip.GetTip(button) is string { Length: > 0 }) &&
+            ToolTip.GetTip(SizeLabel(1))?.ToString()?.Contains("относительно оригинала") == true,
+            "Подсказки кнопок и изменения размера");
+        var webp = variants.Items[2];
+        Actions(2)[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(variants.SelectedIndex == 1 && Equals(variants.Items[1], webp), "Сдвиг невыбранной панели влево");
+        Actions(1)[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(variants.SelectedIndex == 2 && Equals(variants.Items[2], webp), "Сдвиг панели вправо");
         foreach (var name in new[] { "EarlierButton", "LaterButton", "RemoveButton", "LeftButton", "RightButton",
                      "FullscreenButton", "ResetButton", "HelpButton" })
             Require(ToolTip.GetTip(window.FindControl<Button>(name)!) is string { Length: > 0 }, $"Подсказка {name}");
@@ -315,13 +329,15 @@ static async Task CheckWindow(string path, string? screenshot, string folder)
         Require(copied is not null && copied.Formats.Contains(DataFormat.Bitmap), "Изображение в буфере");
         var bytes = await copied!.TryGetValueAsync(DataFormat.CreateBytesApplicationFormat("frame-encoded"));
         Require(bytes is { Length: > 0 }, "Закодированные байты в буфере");
-        var tiffCard = (Border)gallery.Children[3];
-        var tiffLayout = (Grid)tiffCard.Child!;
-        var tiffHeader = ((Border)tiffLayout.Children[0]).Child!;
+        var tiffLabel = SizeLabel(3);
+        long sourceSize = new FileInfo(path).Length;
+        double change = 100.0 * (bytes!.LongLength - sourceSize) / sourceSize;
+        string percent = change.ToString("+0.0;−0.0;0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+        Require(tiffLabel.Text!.EndsWith($" · размер {percent}%"), "Изменение относительно размера оригинала");
         using var decodedTiff = new MagickImage(bytes!);
         var clipboardBitmap = await copied!.TryGetValueAsync(DataFormat.Bitmap);
         Require(decodedTiff.Format == MagickFormat.Tiff && clipboardBitmap?.PixelSize == panes[3].Bitmap.PixelSize &&
-            ToolTip.GetTip(tiffHeader)?.ToString()?.Contains($"{bytes!.LongLength:N0} байт") == true,
+            ToolTip.GetTip(tiffLabel)?.ToString()?.Contains($"{bytes!.LongLength:N0} байт") == true,
             "Буфер и отображаемый размер закодированного TIFF");
 
         Click(window, "LeftButton");
@@ -342,6 +358,18 @@ static async Task CheckWindow(string path, string? screenshot, string folder)
             Require(frame is not null, "Кадр интерфейса");
             frame!.Save(screenshot);
         }
+
+        variants.SelectedIndex = 3;
+        Actions(1)[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(variants.SelectedIndex == 2 && variants.Items[2]?.ToString()?.StartsWith("TIFF") == true &&
+            gallery.Children.Count == 3, "Удаление другой панели сохраняет выбор");
+        Actions(2)[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(Actions(1).Take(2).All(button => !button.IsEnabled), "Единственный вариант нельзя перемещать");
+        Actions(1)[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(gallery.Children.Count == 1 && variants.SelectedIndex == 0 &&
+            variants.Items[0]?.ToString()?.StartsWith("Оригинал") == true && gallery.ColumnDefinitions.Count == 1,
+            "После удаления всех вариантов остаётся оригинал");
+        Console.WriteLine("Кнопки заголовков, границы списка, подсказки и процент изменения размера проверены");
 
         var expectedView = new ViewState(1.7, 28, -30, 270, false);
         var statePath = Path.Combine(folder, "ui-session.json");
